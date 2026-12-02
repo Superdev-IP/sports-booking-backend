@@ -1,12 +1,18 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
-from src.models.domain import BookingDB
+from src.models.domain import BookingDB, FacilityDB
 from src.models.schemas import BookingCreate, BookingResponse
 from fastapi import HTTPException
 
 def create_booking(db: Session, booking_in: BookingCreate, user_id: int):
     if booking_in.startTime >= booking_in.endTime:
         raise HTTPException(status_code=400, detail="Ora de start trebuie să fie anterioară orei de sfârșit.")
+
+    facility = db.query(FacilityDB).filter(FacilityDB.id == booking_in.facilityId).first()
+    if facility is None:
+        raise HTTPException(status_code=404, detail="Facilitatea nu există")
+    if facility.stare != "DISPONIBILA":
+        raise HTTPException(status_code=409, detail="Facilitatea nu este disponibilă")
 
     # Verificare suprapunere orară
     conflict = db.query(BookingDB).filter(
@@ -31,10 +37,10 @@ def create_booking(db: Session, booking_in: BookingCreate, user_id: int):
         end_time=booking_in.endTime,
         tip_rezervare=booking_in.tip_rezervare,
         status="CONFIRMATA",
-        cost_baza=50.00,
+        cost_baza=facility.tarif_orar or 0.00,
         cost_echipamente=0.00,
         reducere_aplicata=0.00,
-        cost_total=50.00
+        cost_total=facility.tarif_orar or 0.00
     )
     db.add(db_booking)
     db.commit()
@@ -50,8 +56,8 @@ def create_booking(db: Session, booking_in: BookingCreate, user_id: int):
         tip_rezervare=str(db_booking.tip_rezervare),
         cost_total=float(db_booking.cost_total)
     )
-def get_all_bookings(db: Session):
-    db_bookings = db.query(BookingDB).all()
+def get_all_bookings(db: Session, user_id: int):
+    db_bookings = db.query(BookingDB).filter(BookingDB.user_id == user_id).all()
     result = []
     for b in db_bookings:
         result.append(BookingResponse(

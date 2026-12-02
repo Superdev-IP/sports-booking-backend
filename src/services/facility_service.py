@@ -23,9 +23,10 @@ def get_all_facilities(db: Session, tip: str = None, locatie: str = None):
             location=f.locatie,
             capacity=f.capacitate,
             amenities=[d.strip() for d in dotari_list],
-            description=None,
-            usageConditions=None,
-            hourlyPrice=0.0
+            status=f.stare,
+            description=f.descriere,
+            usageConditions=f.conditii_utilizare,
+            hourlyPrice=float(f.tarif_orar or 0)
         ))
     return result
 
@@ -41,9 +42,10 @@ def get_facility_by_id(db: Session, facility_id: int):
         location=f.locatie,
         capacity=f.capacitate,
         amenities=[d.strip() for d in dotari_list],
-        description=None,
-        usageConditions=None,
-        hourlyPrice=0.0
+        status=f.stare,
+        description=f.descriere,
+        usageConditions=f.conditii_utilizare,
+        hourlyPrice=float(f.tarif_orar or 0)
     )
 
 def create_facility(db: Session, facility_in: FacilityInput):
@@ -55,7 +57,10 @@ def create_facility(db: Session, facility_in: FacilityInput):
         locatie=facility_in.location,
         capacitate=facility_in.capacity,
         dotari=amenities_str,
-        stare="DISPONIBILA"
+        stare=facility_in.status,
+        descriere=facility_in.description,
+        conditii_utilizare=facility_in.usageConditions,
+        tarif_orar=facility_in.hourlyPrice or 0.0,
     )
     db.add(db_facility)
     db.commit()
@@ -68,6 +73,7 @@ def create_facility(db: Session, facility_in: FacilityInput):
         location=db_facility.locatie,
         capacity=db_facility.capacitate,
         amenities=facility_in.amenities,
+        status=db_facility.stare,
         description=facility_in.description,
         usageConditions=facility_in.usageConditions,
         hourlyPrice=facility_in.hourlyPrice or 0.0

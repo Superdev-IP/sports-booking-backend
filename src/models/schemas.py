@@ -1,19 +1,19 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import Optional, List
 from enum import Enum
 from datetime import datetime
 
 class RoleEnum(str, Enum):
     STUDENT = "STUDENT"
-    TEACHER = "TEACHER"
-    EXTERNAL = "EXTERNAL"
-    GROUP_LEADER = "GROUP_LEADER"
-    ADMIN = "ADMIN"
+    CADRU_DIDACTIC = "CADRU_DIDACTIC"
+    UTILIZATOR_EXTERN = "UTILIZATOR_EXTERN"
+    SEF_SEMIGRUPA = "SEF_SEMIGRUPA"
+    ADMINISTRATOR = "ADMINISTRATOR"
 
 class RegisterRequest(BaseModel):
     name: str
     email: EmailStr
-    password: str
+    password: str = Field(min_length=12)
 
 class LoginRequest(BaseModel):
     email: EmailStr
@@ -22,6 +22,7 @@ class LoginRequest(BaseModel):
 class AuthToken(BaseModel):
     accessToken: str
     expiresIn: int
+    tokenType: str = "bearer"
 
 class User(BaseModel):
     id: int
@@ -34,7 +35,8 @@ class FacilityInput(BaseModel):
     type: str
     location: str
     capacity: int
-    amenities: List[str] = []
+    amenities: List[str] = Field(default_factory=list)
+    status: str = "DISPONIBILA"
     description: Optional[str] = None
     usageConditions: Optional[str] = None
     hourlyPrice: Optional[float] = 0.0
@@ -45,7 +47,8 @@ class Facility(BaseModel):
     type: str
     location: str
     capacity: int
-    amenities: List[str] = []
+    amenities: List[str] = Field(default_factory=list)
+    status: str
     description: Optional[str] = None
     usageConditions: Optional[str] = None
     hourlyPrice: float

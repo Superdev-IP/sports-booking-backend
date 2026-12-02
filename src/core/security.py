@@ -1,9 +1,10 @@
 # src/core/security.py
 import bcrypt
 import jwt
+from src.core.config import settings
 from datetime import datetime, timedelta, timezone
 
-SECRET_KEY = "cheie_super_secreta_campus_sports"
+SECRET_KEY = settings.secret_key
 ALGORITHM = "HS256"
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:

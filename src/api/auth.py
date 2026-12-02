@@ -1,12 +1,35 @@
 # src/api/auth.py
 from src.core.security import create_access_token, get_password_hash, verify_password
 from src.db.database import get_db
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+import jwt
+from src.core.config import settings
 from src.models.domain import UserDB
 from src.models.schemas import AuthToken, LoginRequest, RegisterRequest, User
 from sqlalchemy.orm import Session
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])
+bearer = HTTPBearer()
+
+def user_from_token(credentials: HTTPAuthorizationCredentials = Depends(bearer), db: Session = Depends(get_db)):
+    try:
+        payload = jwt.decode(credentials.credentials, settings.secret_key, algorithms=["HS256"])
+        user_id = int(payload["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise HTTPException(status_code=401, detail="Token invalid")
+    user = db.query(UserDB).filter(UserDB.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="Utilizatorul nu există")
+    return user
+
+def admin_user(user: UserDB = Depends(user_from_token)):
+    if user.rol != "ADMINISTRATOR":
+        raise HTTPException(status_code=403, detail="Este necesar rolul de administrator")
+    return user
+
+def serialize_user(db_user: UserDB) -> User:
+    return User(id=db_user.id, name=db_user.nume, email=db_user.email, role=db_user.rol)
 
 
 @router.post("/register", response_model=User, status_code=201)
@@ -29,12 +52,7 @@ def register(user_req: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(nou_utilizator)
 
-    return User(
-        id=nou_utilizator.id,
-        name=nou_utilizator.nume,
-        email=nou_utilizator.email,
-        role=nou_utilizator.rol,
-    )
+    return serialize_user(nou_utilizator)
 
 
 @router.post("/login", response_model=AuthToken)
@@ -49,3 +67,7 @@ def login(login_req: LoginRequest, db: Session = Depends(get_db)):
     # Generăm token-ul
     token = create_access_token(data={"sub": str(db_user.id), "role": db_user.rol})
     return AuthToken(accessToken=token, expiresIn=7200)
+
+@router.get("/me", response_model=User)
+def me(user: UserDB = Depends(user_from_token)):
+    return serialize_user(user)

@@ -1,0 +1,4 @@
+ALTER TABLE facilitati_sportive
+    ADD COLUMN IF NOT EXISTS descriere TEXT,
+    ADD COLUMN IF NOT EXISTS conditii_utilizare TEXT,
+    ADD COLUMN IF NOT EXISTS tarif_orar DOUBLE PRECISION NOT NULL DEFAULT 0;

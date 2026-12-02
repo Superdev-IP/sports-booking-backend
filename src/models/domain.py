@@ -1,5 +1,5 @@
 # src/models/domain.py
-from sqlalchemy import Column, Integer, String, Text, DateTime, Numeric, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, DateTime, Numeric, ForeignKey, Float
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.dialects.postgresql import ENUM as pg_ENUM
 
@@ -35,6 +35,9 @@ class FacilityDB(Base):
     locatie = Column(String(150), nullable=False)
     capacitate = Column(Integer, nullable=False)
     dotari = Column(Text)
+    descriere = Column(Text)
+    conditii_utilizare = Column(Text)
+    tarif_orar = Column(Float, nullable=False, default=0.0)
     stare = Column(stare_facilitate_enum, nullable=False, default="DISPONIBILA") 
 
 class UserDB(Base):
