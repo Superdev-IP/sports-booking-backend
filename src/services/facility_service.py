@@ -1,7 +1,12 @@
+from datetime import UTC, datetime
+
 from sqlalchemy.orm import Session
 
-from src.models.domain import FacilityDB
+from src.models.domain import BookingDB, FacilityDB
 from src.models.schemas import Facility, FacilityInput
+from src.services.availability import as_utc, is_open, stored_time
+from src.services.notifications import notify
+from src.services.waitlist import advance_waitlist
 
 
 def serialize_facility(row: FacilityDB) -> Facility:
@@ -36,6 +41,8 @@ def get_facility_by_id(db: Session, facility_id: int):
 
 
 def save_facility(db: Session, data: FacilityInput, row: FacilityDB):
+    updating = row.id is not None
+    previous_schedule = (row.stare, row.opening_hours)
     row.denumire = data.name
     row.tip = data.type
     row.locatie = data.location
@@ -52,6 +59,15 @@ def save_facility(db: Session, data: FacilityInput, row: FacilityDB):
         row.priority_order = rules["priorityOrder"]
     db.add(row)
     db.flush()
+    if updating:
+        if previous_schedule != (row.stare, row.opening_hours):
+            rows = db.query(BookingDB).filter_by(facility_id=row.id, status="CONFIRMATA").filter(
+                BookingDB.end_time > stored_time(datetime.now(UTC)),
+            )
+            for booking in rows:
+                if not is_open(row, as_utc(booking.start_time), as_utc(booking.end_time)):
+                    notify(db, booking.user_id, "Programul facilității s-a schimbat. Verifică rezervarea cu administratorul.", booking.id)
+        advance_waitlist(db, row)
     result = serialize_facility(row)
     db.commit()
     return result

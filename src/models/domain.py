@@ -1,5 +1,5 @@
 # src/models/domain.py
-from sqlalchemy import Column, Integer, String, Text, DateTime, Numeric, ForeignKey, Float
+from sqlalchemy import Column, Integer, String, Text, DateTime, Numeric, ForeignKey, Float, Boolean
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.dialects.postgresql import ENUM as pg_ENUM, JSONB
 
@@ -62,6 +62,7 @@ class BookingDB(Base):
     end_time = Column("data_sfarsit", DateTime, nullable=False)
     tip_rezervare = Column("tip_rezervare", tip_rezervare_enum, nullable=False)
     status = Column("stare", stare_rezervare_enum, nullable=False, default="CONFIRMATA")
+    offer_expires_at = Column(DateTime)
     cost_baza = Column("cost_baza", Numeric, default=0.00)
     cost_echipamente = Column("cost_echipamente", Numeric, default=0.00)
     reducere_aplicata = Column("reducere_aplicata", Numeric, default=0.00)
@@ -91,3 +92,33 @@ class SubscriptionDB(Base):
     name = Column(String(100), nullable=False)
     conditions = Column(Text, nullable=False)
     price = Column(Numeric, nullable=False)
+
+    durationDays = Column("duration_days", Integer, nullable=False, default=30)
+    discountPercent = Column("discount_percent", Numeric, nullable=False, default=0)
+    active = Column(Boolean, nullable=False, default=True)
+
+
+class MembershipDB(Base):
+    __tablename__ = "abonamente_utilizatori"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(ForeignKey("utilizatori.id"), nullable=False)
+    plan_id = Column(ForeignKey("planuri_abonament.id"), nullable=False)
+    plan_name = Column(String(100), nullable=False)
+    conditions = Column(Text, nullable=False)
+    price = Column(Numeric, nullable=False)
+    discount_percent = Column(Numeric, nullable=False)
+    started_at = Column(DateTime, nullable=False)
+    ends_at = Column(DateTime, nullable=False)
+    cancelled_at = Column(DateTime)
+
+
+class NotificationDB(Base):
+    __tablename__ = "notificari"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(ForeignKey("utilizatori.id"), nullable=False)
+    booking_id = Column(ForeignKey("rezervari.id"))
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+    read_at = Column(DateTime)

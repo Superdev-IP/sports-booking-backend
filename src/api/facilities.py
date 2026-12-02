@@ -35,14 +35,14 @@ def add_facility(facility_in: FacilityInput, db: Session = Depends(get_db), _adm
 
 @router.put("/{facilityId}", response_model=Facility)
 def update_facility(facilityId: int, facility_in: FacilityInput, db: Session = Depends(get_db), _admin=Depends(admin_user)):
-    row = db.query(FacilityDB).filter(FacilityDB.id == facilityId).first()
+    row = db.get(FacilityDB, facilityId, with_for_update=True)
     if row is None:
         raise HTTPException(status_code=404, detail="Facilitatea nu există")
     return facility_service.save_facility(db, facility_in, row)
 
 @router.delete("/{facilityId}", status_code=204)
 def delete_facility(facilityId: int, db: Session = Depends(get_db), _admin=Depends(admin_user)):
-    row = db.query(FacilityDB).filter(FacilityDB.id == facilityId).first()
+    row = db.get(FacilityDB, facilityId, with_for_update=True)
     if row is None:
         raise HTTPException(status_code=404, detail="Facilitatea nu există")
     db.delete(row)

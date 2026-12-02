@@ -47,8 +47,9 @@ def client(monkeypatch):
                 VALUES ('Sală existentă', 'Sală', 'Campus', 30, 'DISPONIBILA', 20)
             """)
         with db.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-            migration = Path(__file__).resolve().parents[1] / "migrations/002_booking_rules.sql"
-            connection.exec_driver_sql(migration.read_text())
+            directory = Path(__file__).resolve().parents[1] / "migrations"
+            for migration in sorted(directory.glob("*.sql")):
+                connection.exec_driver_sql(migration.read_text())
         with session.begin() as connection:
             for role in ("ADMINISTRATOR", "STUDENT", "SEF_SEMIGRUPA", "CADRU_DIDACTIC", "UTILIZATOR_EXTERN"):
                 connection.add(UserDB(nume=role, email=f"{role.lower()}@campus.ro", rol=role, parola_hash="unused"))
@@ -169,3 +170,96 @@ def test_maintenance_and_subscription_permissions(client):
     updated = client.put(f"/api/v1/subscriptions/{created.json()['id']}", json={**plan, "price": 40}, headers=bearer(1))
     assert updated.status_code == 200, updated.text
     assert client.get("/api/v1/subscriptions").json()[0]["price"] == 40
+
+
+def test_cancellation_waitlist_and_private_notifications(client):
+    data = interval()
+    created = client.post("/api/v1/bookings", json=data, headers=bearer(2))
+    assert created.status_code == 201, created.text
+    original = created.json()["id"]
+    queue = []
+    for user in (5, 4):
+        queued = client.post("/api/v1/waitlist", json=data, headers=bearer(user))
+        assert queued.status_code == 201, queued.text
+        queue.append(queued.json()["id"])
+    assert client.post(f"/api/v1/bookings/{original}/cancel", headers=bearer(5)).status_code == 404
+    for _ in range(2):
+        assert client.post(f"/api/v1/bookings/{original}/cancel", headers=bearer(2)).json()["status"] == "ANULATA"
+    first = client.get("/api/v1/waitlist", headers=bearer(5)).json()[0]
+    assert first["offerExpiresAt"]
+    assert client.get("/api/v1/waitlist", headers=bearer(4)).json()[0]["offerExpiresAt"] is None
+    assert client.post("/api/v1/bookings", json=data, headers=bearer(1)).status_code == 409
+    assert client.get(f"/api/v1/waitlist/{queue[0]}/quote", headers=bearer(4)).status_code == 404
+    assert client.post(f"/api/v1/waitlist/{queue[0]}/withdraw", headers=bearer(5)).status_code == 200
+    quote = client.get(f"/api/v1/waitlist/{queue[1]}/quote", headers=bearer(4))
+    assert quote.status_code == 200, quote.text
+    for _ in range(2):
+        accepted = client.post(f"/api/v1/waitlist/{queue[1]}/accept", headers=bearer(4), json={"expectedQuote": quote.json()})
+        assert accepted.status_code == 200, accepted.text
+        assert accepted.json()["status"] == "CONFIRMATA"
+
+    owner = client.get("/api/v1/notifications", headers=bearer(2)).json()
+    assert [entry["message"] for entry in owner] == ["Rezervarea a fost anulată.", "Rezervarea a fost confirmată."]
+    notification_id = owner[0]["id"]
+    assert client.post(f"/api/v1/notifications/{notification_id}/read", headers=bearer(5)).status_code == 404
+    assert client.post(f"/api/v1/notifications/{notification_id}/read", headers=bearer(2)).json()["readAt"]
+    notices = client.get("/api/v1/notifications", headers=bearer(4)).json()
+    assert sum(entry["message"] == "Rezervarea a fost confirmată." for entry in notices) == 1
+
+
+def test_membership_activation_discount_cancellation_and_retirement(client):
+    headers = bearer(2)
+    plan = {"name": "Lunar", "conditions": "Acces general", "price": 75, "durationDays": 30, "discountPercent": 25}
+    created = client.post("/api/v1/subscriptions", json=plan, headers=bearer(1))
+    assert created.status_code == 201, created.text
+    plan_id = created.json()["id"]
+    for _ in range(2):
+        result = client.post(f"/api/v1/subscriptions/{plan_id}/subscribe", headers=headers)
+        assert result.status_code == 200, result.text
+    membership = result.json()["id"]
+    assert len(client.get("/api/v1/subscriptions/mine", headers=headers).json()) == 1
+    assert client.get("/api/v1/subscriptions/mine", headers=bearer(4)).json() == []
+    assert client.post("/api/v1/bookings/quote", json=interval(), headers=headers).json()["total"] == 30
+    assert client.put(f"/api/v1/subscriptions/{plan_id}", json={**plan, "active": False}, headers=bearer(1)).status_code == 200
+    assert client.get("/api/v1/subscriptions").json() == []
+    assert client.post(f"/api/v1/subscriptions/{plan_id}/subscribe", headers=bearer(4)).status_code == 404
+    endpoint = f"/api/v1/subscriptions/mine/{membership}/cancel"
+    assert client.post(endpoint, headers=bearer(4)).status_code == 404
+    assert client.post(endpoint, headers=headers).json()["status"] == "cancelled"
+    assert client.post("/api/v1/bookings/quote", json=interval(), headers=headers).json()["total"] == 40
+
+
+def test_cancellation_deadline_and_schedule_notifications(client, monkeypatch):
+    data = interval()
+    owner = bearer(2)
+    admin = bearer(1)
+    created = client.post("/api/v1/bookings", json=data, headers=owner)
+    booking_id = created.json()["id"]
+    monkeypatch.setattr(settings, "cancellation_notice_minutes", 30 * 24 * 60)
+    assert client.post(f"/api/v1/bookings/{booking_id}/cancel", headers=owner).status_code == 409
+    facility = client.get("/api/v1/facilities/1").json()
+    facility["status"] = "INDISPONIBILA_INTRETINERE"
+    assert client.put("/api/v1/facilities/1", json=facility, headers=admin).status_code == 200
+    assert "Programul facilității s-a schimbat" in client.get("/api/v1/notifications", headers=owner).json()[0]["message"]
+    assert client.get("/api/v1/bookings/admin", headers=owner).status_code == 403
+    assert client.post(f"/api/v1/bookings/admin/{booking_id}/cancel", headers=admin).json()["status"] == "ANULATA"
+
+
+def test_expired_offer_advances_queue(client):
+    from contextlib import contextmanager
+    from src.models.domain import BookingDB
+
+    data = interval()
+    original = client.post("/api/v1/bookings", json=data, headers=bearer(2)).json()["id"]
+    first = client.post("/api/v1/waitlist", json=data, headers=bearer(5)).json()["id"]
+    second = client.post("/api/v1/waitlist", json=data, headers=bearer(4)).json()["id"]
+    assert client.post(f"/api/v1/bookings/{original}/cancel", headers=bearer(2)).status_code == 200
+    with contextmanager(app.dependency_overrides[get_db])() as db:
+        db.get(BookingDB, first).offer_expires_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(seconds=1)
+        db.commit()
+
+    assert client.get(f"/api/v1/waitlist/{first}/quote", headers=bearer(5)).status_code == 409
+    queue = client.get("/api/v1/waitlist", headers=bearer(4)).json()
+    assert queue[0]["id"] == second and queue[0]["offerExpiresAt"]
+    inbox = client.get("/api/v1/notifications", headers=bearer(5)).json()
+    assert any("expirat" in item["message"] for item in inbox)

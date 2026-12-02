@@ -109,6 +109,7 @@ class BookingResponse(BaseModel):
     status: str
     tip_rezervare: str
     cost_total: float
+    offerExpiresAt: datetime | None = None
 
     class Config:
         from_attributes = True
@@ -134,7 +135,34 @@ class SubscriptionInput(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     conditions: str = Field(min_length=1)
     price: float = Field(ge=0, allow_inf_nan=False)
+    durationDays: int = Field(default=30, ge=1, le=3650)
+    discountPercent: float = Field(default=0, ge=0, le=100)
+    active: bool = True
 
 
 class Subscription(SubscriptionInput):
     id: int
+
+class WaitlistAccept(BaseModel):
+    expectedQuote: BookingQuote
+    acceptPriority: bool = False
+
+
+class Membership(BaseModel):
+    id: int
+    planId: int
+    name: str
+    conditions: str
+    price: float
+    discountPercent: float
+    startedAt: datetime
+    endsAt: datetime
+    status: Literal["active", "expired", "cancelled"]
+
+
+class Notification(BaseModel):
+    id: int
+    bookingId: int | None
+    message: str
+    createdAt: datetime
+    readAt: datetime | None

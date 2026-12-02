@@ -70,6 +70,12 @@ def weekly_availability(db: Session, facility_id: int, week: date) -> list[Avail
     monday = week - timedelta(days=week.weekday())
     rows = overlapping_bookings(db, day_boundary(monday), day_boundary(monday + 7 * ONE_DAY))
     occupied = [(as_utc(row.start_time), as_utc(row.end_time)) for row in rows.filter_by(facility_id=facility_id)]
+    holds = db.query(BookingDB).filter_by(facility_id=facility_id, status="IN_LISTA_ASTEPTARE").filter(
+        BookingDB.offer_expires_at > stored_time(datetime.now(UTC)),
+        BookingDB.start_time < stored_time(day_boundary(monday + 7 * ONE_DAY)),
+        BookingDB.end_time > stored_time(day_boundary(monday)),
+    )
+    occupied.extend((as_utc(row.start_time), as_utc(row.end_time)) for row in holds)
     slots = []
     for offset in range(7):
         day = monday + offset * ONE_DAY
