@@ -1,4 +1,4 @@
-# app/models/domain.py
+# src/models/domain.py
 from sqlalchemy import Column, Integer, String, Text, DateTime, Numeric, ForeignKey
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.dialects.postgresql import ENUM as pg_ENUM

@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
-from app.db.database import get_db
-from app.models.schemas import BookingCreate, BookingResponse
-from app.services import booking_service
+from src.db.database import get_db
+from src.models.schemas import BookingCreate, BookingResponse
+from src.services import booking_service
 from typing import List
 
 router = APIRouter(prefix="/api/v1/bookings", tags=["Bookings"])

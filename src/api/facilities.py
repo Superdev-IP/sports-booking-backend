@@ -1,9 +1,9 @@
-# app/api/facilities.py
+# src/api/facilities.py
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
-from app.db.database import get_db
-from app.models.schemas import Facility, FacilityInput
-from app.services import facility_service
+from src.db.database import get_db
+from src.models.schemas import Facility, FacilityInput
+from src.services import facility_service
 from typing import List, Optional
 
 router = APIRouter(prefix="/api/v1/facilities", tags=["Facilities"])

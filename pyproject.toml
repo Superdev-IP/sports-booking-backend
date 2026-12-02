@@ -1,0 +1,20 @@
+[project]
+name = "sports-booking-backend"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "pgeorge-gt", email = "george@1851labs.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "bcrypt>=4.0.1",
+    "email-validator>=2.2.0",
+    "fastapi>=0.115.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "pyjwt>=2.15.1",
+    "sqlalchemy>=2.0.35",
+    "uvicorn[standard]>=0.32.0",
+]

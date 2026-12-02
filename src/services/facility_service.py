@@ -1,7 +1,7 @@
-# app/services/facility_service.py
+# src/services/facility_service.py
 from sqlalchemy.orm import Session
-from app.models.domain import FacilityDB
-from app.models.schemas import Facility, FacilityInput
+from src.models.domain import FacilityDB
+from src.models.schemas import Facility, FacilityInput
 
 def get_all_facilities(db: Session, tip: str = None, locatie: str = None):
     query = db.query(FacilityDB)

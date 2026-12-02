@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
-from app.models.domain import BookingDB
-from app.models.schemas import BookingCreate, BookingResponse
+from src.models.domain import BookingDB
+from src.models.schemas import BookingCreate, BookingResponse
 from fastapi import HTTPException
 
 def create_booking(db: Session, booking_in: BookingCreate, user_id: int):
