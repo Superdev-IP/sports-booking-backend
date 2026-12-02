@@ -23,8 +23,8 @@ def test_rejects_invalid_weekly_hours():
         FacilityRules(openingHours=[{"weekday": 0, "opens": "12:00", "closes": "11:00"}])
 
 
-@pytest.fixture
-def client(monkeypatch):
+@pytest.fixture(params=["bootstrap", "upgrade"])
+def client(monkeypatch, request):
     url = os.getenv("TEST_DATABASE_URL")
     if not url:
         pytest.skip("TEST_DATABASE_URL is required for PostgreSQL integration tests")
@@ -35,28 +35,33 @@ def client(monkeypatch):
     db = create_engine(url, connect_args={"options": f"-c search_path={schema}"})
     session = sessionmaker(bind=db)
     try:
+        directory = Path(__file__).resolve().parents[1] / "migrations"
+        if request.param == "bootstrap":
+            with db.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+                connection.exec_driver_sql((directory / "bootstrap.sql").read_text())
+        else:
+            with db.begin() as connection:
+                for name in ("rol_enum", "stare_facilitate_enum", "tip_rezervare_enum", "stare_rezervare_enum"):
+                    from src.models import domain
+                    getattr(domain, name).create(connection)
+                for name in ("facilitati_sportive", "utilizatori", "rezervari"):
+                    Base.metadata.tables[name].create(connection)
+                connection.exec_driver_sql("ALTER TABLE facilitati_sportive DROP COLUMN opening_hours, DROP COLUMN priority_order")
+                connection.exec_driver_sql("CREATE TABLE notificari (id INTEGER PRIMARY KEY, mesaj TEXT)")
+                connection.exec_driver_sql("INSERT INTO notificari VALUES (1, 'Notificare veche')")
+                connection.exec_driver_sql("CREATE TABLE abonamente_utilizatori (id INTEGER PRIMARY KEY, detalii TEXT)")
+                connection.exec_driver_sql("INSERT INTO abonamente_utilizatori VALUES (1, 'Abonament vechi')")
+            with db.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+                for migration in sorted(directory.glob("00*.sql")):
+                    connection.exec_driver_sql(migration.read_text())
+                connection.exec_driver_sql((directory / "003_member_workflows.sql").read_text())
+                assert connection.exec_driver_sql("SELECT mesaj FROM notificari").scalar_one() == "Notificare veche"
+                assert connection.exec_driver_sql("SELECT detalii FROM abonamente_utilizatori").scalar_one() == "Abonament vechi"
         with db.begin() as connection:
-            for name in ("rol_enum", "stare_facilitate_enum", "tip_rezervare_enum", "stare_rezervare_enum"):
-                from src.models import domain
-                getattr(domain, name).create(connection)
-            for name in ("facilitati_sportive", "utilizatori", "rezervari"):
-                Base.metadata.tables[name].create(connection)
-            connection.exec_driver_sql("ALTER TABLE facilitati_sportive DROP COLUMN opening_hours, DROP COLUMN priority_order")
             connection.exec_driver_sql("""
                 INSERT INTO facilitati_sportive(denumire, tip, locatie, capacitate, stare, tarif_orar)
                 VALUES ('Sală existentă', 'Sală', 'Campus', 30, 'DISPONIBILA', 20)
             """)
-            connection.exec_driver_sql("CREATE TABLE notificari (id INTEGER PRIMARY KEY, mesaj TEXT)")
-            connection.exec_driver_sql("INSERT INTO notificari VALUES (1, 'Notificare veche')")
-            connection.exec_driver_sql("CREATE TABLE abonamente_utilizatori (id INTEGER PRIMARY KEY, detalii TEXT)")
-            connection.exec_driver_sql("INSERT INTO abonamente_utilizatori VALUES (1, 'Abonament vechi')")
-        with db.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-            directory = Path(__file__).resolve().parents[1] / "migrations"
-            for migration in sorted(directory.glob("*.sql")):
-                connection.exec_driver_sql(migration.read_text())
-            connection.exec_driver_sql((directory / "003_member_workflows.sql").read_text())
-            assert connection.exec_driver_sql("SELECT mesaj FROM notificari").scalar_one() == "Notificare veche"
-            assert connection.exec_driver_sql("SELECT detalii FROM abonamente_utilizatori").scalar_one() == "Abonament vechi"
         with session.begin() as connection:
             for role in ("ADMINISTRATOR", "STUDENT", "SEF_SEMIGRUPA", "CADRU_DIDACTIC", "UTILIZATOR_EXTERN"):
                 connection.add(UserDB(nume=role, email=f"{role.lower()}@campus.ro", rol=role, parola_hash="unused"))

@@ -1,15 +1,29 @@
 # sports-booking-backend
 Partea backend pentru aplicatia "Sports Booking"
 
+### Database setup
+
+For a fresh install, create an empty database using your PostgreSQL connection
+settings, then load the complete application schema.
+
+```shell
+createdb --encoding=UTF8 sports
+psql --dbname=sports --set=ON_ERROR_STOP=1 --file=migrations/bootstrap.sql
+```
+
+The bootstrap includes the schema through migration 003. For an existing
+installation, apply any pending numbered migrations in order, starting with
+`001_facility_details.sql`, then `002_booking_rules.sql` and
+`003_member_workflows.sql`.
+
+Set `DATABASE_URL`, `SECRET_KEY`, and `CORS_ORIGINS` in `.env` using
+`.env.example` as a reference, then start the API.
+
 ```shell
 uv run uvicorn src.main:app --reload
 ```
 
-Set `DATABASE_URL`, `SECRET_KEY`, and `CORS_ORIGINS` in `.env`. Apply
-`migrations/001_facility_details.sql` to an existing database before deploying the
-facility description, usage conditions, and hourly price fields.
-
-Apply `migrations/002_booking_rules.sql` after migration 001. Weekly hours use
+Weekly hours use
 Europe/Bucharest and weekdays run from Monday (0) through Sunday (6). Existing
 facilities without configured hours are open all day when marked available.
 Naive reservation timestamps are interpreted as UTC.
@@ -29,8 +43,7 @@ Run `uv run pytest` for the backend tests. Set `TEST_DATABASE_URL` to a PostgreS
 URL to also run the integration tests. These tests create and remove an isolated
 schema.
 
-Apply `migrations/003_member_workflows.sql` after migration 002. Members can
-cancel future bookings until `CANCELLATION_NOTICE_MINUTES` before the start.
+Members can cancel future bookings until `CANCELLATION_NOTICE_MINUTES` before the start.
 Administrators can cancel future bookings. Confirmations, cancellations,
 facility schedule changes that affect existing reservations, and waitlist
 offers appear in the member's in-app inbox.
