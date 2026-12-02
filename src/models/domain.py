@@ -99,7 +99,7 @@ class SubscriptionDB(Base):
 
 
 class MembershipDB(Base):
-    __tablename__ = "abonamente_utilizatori"
+    __tablename__ = "campus_booking_memberships"
 
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("utilizatori.id"), nullable=False)
@@ -114,7 +114,7 @@ class MembershipDB(Base):
 
 
 class NotificationDB(Base):
-    __tablename__ = "notificari"
+    __tablename__ = "campus_booking_notifications"
 
     id = Column(Integer, primary_key=True)
     user_id = Column(ForeignKey("utilizatori.id"), nullable=False)

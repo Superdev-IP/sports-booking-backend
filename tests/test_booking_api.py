@@ -46,10 +46,17 @@ def client(monkeypatch):
                 INSERT INTO facilitati_sportive(denumire, tip, locatie, capacitate, stare, tarif_orar)
                 VALUES ('Sală existentă', 'Sală', 'Campus', 30, 'DISPONIBILA', 20)
             """)
+            connection.exec_driver_sql("CREATE TABLE notificari (id INTEGER PRIMARY KEY, mesaj TEXT)")
+            connection.exec_driver_sql("INSERT INTO notificari VALUES (1, 'Notificare veche')")
+            connection.exec_driver_sql("CREATE TABLE abonamente_utilizatori (id INTEGER PRIMARY KEY, detalii TEXT)")
+            connection.exec_driver_sql("INSERT INTO abonamente_utilizatori VALUES (1, 'Abonament vechi')")
         with db.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
             directory = Path(__file__).resolve().parents[1] / "migrations"
             for migration in sorted(directory.glob("*.sql")):
                 connection.exec_driver_sql(migration.read_text())
+            connection.exec_driver_sql((directory / "003_member_workflows.sql").read_text())
+            assert connection.exec_driver_sql("SELECT mesaj FROM notificari").scalar_one() == "Notificare veche"
+            assert connection.exec_driver_sql("SELECT detalii FROM abonamente_utilizatori").scalar_one() == "Abonament vechi"
         with session.begin() as connection:
             for role in ("ADMINISTRATOR", "STUDENT", "SEF_SEMIGRUPA", "CADRU_DIDACTIC", "UTILIZATOR_EXTERN"):
                 connection.add(UserDB(nume=role, email=f"{role.lower()}@campus.ro", rol=role, parola_hash="unused"))
