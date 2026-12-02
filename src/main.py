@@ -1,5 +1,6 @@
 from src.api import (
     auth,
+    services,
     bookings,
     facilities,  # importă și alte routere (auth, bookings etc.)
 )
@@ -18,11 +19,13 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Booking-Conflict"],
 )
 
 app.include_router(facilities.router)
 app.include_router(auth.router)
 app.include_router(bookings.router)
+app.include_router(services.router)
 
 
 @app.get("/")

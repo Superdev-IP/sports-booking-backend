@@ -1,80 +1,57 @@
-# src/services/facility_service.py
 from sqlalchemy.orm import Session
+
 from src.models.domain import FacilityDB
 from src.models.schemas import Facility, FacilityInput
 
-def get_all_facilities(db: Session, tip: str = None, locatie: str = None):
+
+def serialize_facility(row: FacilityDB) -> Facility:
+    return Facility(
+        id=row.id,
+        name=row.denumire,
+        type=row.tip,
+        location=row.locatie,
+        capacity=row.capacitate,
+        amenities=[item.strip() for item in row.dotari.split(",")] if row.dotari else [],
+        status=row.stare,
+        description=row.descriere,
+        usageConditions=row.conditii_utilizare,
+        hourlyPrice=row.tarif_orar,
+        openingHours=row.opening_hours,
+        priorityOrder=row.priority_order,
+    )
+
+
+def get_all_facilities(db: Session, tip: str | None = None, locatie: str | None = None):
     query = db.query(FacilityDB)
-    
     if tip:
         query = query.filter(FacilityDB.tip == tip)
     if locatie:
         query = query.filter(FacilityDB.locatie == locatie)
-        
-    db_facilities = query.all()
-    
-    result = []
-    for f in db_facilities:
-        dotari_list = f.dotari.split(",") if f.dotari else []
-        result.append(Facility(
-            id=f.id,
-            name=f.denumire,
-            type=f.tip,
-            location=f.locatie,
-            capacity=f.capacitate,
-            amenities=[d.strip() for d in dotari_list],
-            status=f.stare,
-            description=f.descriere,
-            usageConditions=f.conditii_utilizare,
-            hourlyPrice=float(f.tarif_orar or 0)
-        ))
-    return result
+    return [serialize_facility(row) for row in query.all()]
+
 
 def get_facility_by_id(db: Session, facility_id: int):
-    f = db.query(FacilityDB).filter(FacilityDB.id == facility_id).first()
-    if not f:
-        return None
-    dotari_list = f.dotari.split(",") if f.dotari else []
-    return Facility(
-        id=f.id,
-        name=f.denumire,
-        type=f.tip,
-        location=f.locatie,
-        capacity=f.capacitate,
-        amenities=[d.strip() for d in dotari_list],
-        status=f.stare,
-        description=f.descriere,
-        usageConditions=f.conditii_utilizare,
-        hourlyPrice=float(f.tarif_orar or 0)
-    )
+    row = db.get(FacilityDB, facility_id)
+    return serialize_facility(row) if row else None
 
-def create_facility(db: Session, facility_in: FacilityInput):
-    amenities_str = ", ".join(facility_in.amenities) if facility_in.amenities else ""
-    
-    db_facility = FacilityDB(
-        denumire=facility_in.name,
-        tip=facility_in.type,
-        locatie=facility_in.location,
-        capacitate=facility_in.capacity,
-        dotari=amenities_str,
-        stare=facility_in.status,
-        descriere=facility_in.description,
-        conditii_utilizare=facility_in.usageConditions,
-        tarif_orar=facility_in.hourlyPrice or 0.0,
-    )
-    db.add(db_facility)
+
+def save_facility(db: Session, data: FacilityInput, row: FacilityDB):
+    row.denumire = data.name
+    row.tip = data.type
+    row.locatie = data.location
+    row.capacitate = data.capacity
+    row.dotari = ", ".join(data.amenities)
+    row.stare = data.status
+    row.descriere = data.description
+    row.conditii_utilizare = data.usageConditions
+    row.tarif_orar = data.hourlyPrice or 0
+    rules = data.model_dump(mode="json", include={"openingHours", "priorityOrder"}, exclude_unset=True)
+    if "openingHours" in rules:
+        row.opening_hours = rules["openingHours"]
+    if "priorityOrder" in rules:
+        row.priority_order = rules["priorityOrder"]
+    db.add(row)
+    db.flush()
+    result = serialize_facility(row)
     db.commit()
-    db.refresh(db_facility)
-    
-    return Facility(
-        id=db_facility.id,
-        name=db_facility.denumire,
-        type=db_facility.tip,
-        location=db_facility.locatie,
-        capacity=db_facility.capacitate,
-        amenities=facility_in.amenities,
-        status=db_facility.stare,
-        description=facility_in.description,
-        usageConditions=facility_in.usageConditions,
-        hourlyPrice=facility_in.hourlyPrice or 0.0
-    )
+    return result
