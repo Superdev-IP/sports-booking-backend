@@ -40,6 +40,7 @@ CI uses PostgreSQL 16. Run the commands from this repository's root.
    | `DATABASE_URL` | SQLAlchemy connection URL in the form `postgresql+psycopg://USER:PASSWORD@HOST:PORT/DB`. |
    | `SECRET_KEY` | Set a random JWT signing secret for the environment. |
    | `CORS_ORIGINS` | JSON array of allowed frontend origins, such as `["http://localhost:5173"]`. Include the browser's exact scheme, host, and port. |
+   | `ENABLE_API_DOCS` | Enables Swagger, ReDoc, and OpenAPI. Defaults to `false`. The local example enables it for development. |
    | `STUDENT_DISCOUNT_PERCENT` | Facility charge discount for students, from 0 to 100. Defaults to 0. |
    | `CANCELLATION_NOTICE_MINUTES` | Advance notice for member cancellation. Defaults to 0. |
    | `WAITLIST_OFFER_MINUTES` | Maximum offer duration. Defaults to 60. |
@@ -49,9 +50,9 @@ CI uses PostgreSQL 16. Run the commands from this repository's root.
    curl --fail http://127.0.0.1:8000/api/v1/facilities
    ```
 
-   Swagger UI is at `http://127.0.0.1:8000/docs` and the OpenAPI document is
-   at `/openapi.json`. A fresh database returns an empty catalog until an
-   administrator creates facilities.
+   With `ENABLE_API_DOCS=true`, Swagger UI is at `http://127.0.0.1:8000/docs`
+   and the OpenAPI document is at `/openapi.json`. A fresh database returns
+   an empty catalog until an administrator creates facilities.
 
 ### First administrator
 
